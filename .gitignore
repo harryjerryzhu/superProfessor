@@ -1,0 +1,8 @@
+__pycache__/
+.backup/
+*.new
+# Client data. Remove these lines only if the repository is private and you want it versioned.
+memory/*
+!memory/.gitkeep
+projects/*
+!projects/.gitkeep
