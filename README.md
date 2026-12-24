@@ -4,7 +4,7 @@
 
 It is made for work where a mistake is costly: research reviews, evidence reports, data analysis, proposals, and decisions with real trade-offs. For a quick question, plain Claude is faster and cheaper.
 
-**Contents:** [How it works](#how-it-works) · [Install](#install) · [First job](#your-first-job) · [Applications](#what-to-use-it-for) · [Manual](#manual) · [Structure](#structure) · [Limits](#limits) · [Troubleshooting](#troubleshooting) · [Credits](#credits)
+**Contents:** [How it works](#how-it-works) · [Install](#install) · [First job](#your-first-job) · [Applications](#what-to-use-it-for) · [Manual](#manual) · [Structure](#structure) · [Limits](#limits) · [Troubleshooting](#troubleshooting) · [Credits](#credits) · [License](#license)
 
 ## How it works
 
@@ -132,6 +132,7 @@ The team runs these for you. They are useful for looking things up yourself; add
 superProfessor/
 ├── CLAUDE.md                   rules that hold everywhere
 ├── README.md                   this file
+├── LICENSE                     MIT
 ├── core-files.json             version and fingerprints of the system's own files
 ├── .claude/
 │   ├── agents/                 members and reviewers, one file each
@@ -197,3 +198,7 @@ projects/<date-title>/
 ## Credits
 
 The structure (router, summonable expert files, research before creating an expert, debates, shared memory with links that grow through use, checks before each tool call, self-update) is inspired by [Professor Synapse](https://github.com/profsynapse/professor-synapse). No text or code was copied from it. The characters' names are a nod to Stephen Chow's comedies.
+
+## License
+
+[MIT](LICENSE). You may use, change and share it, as long as the copyright and license notice stays with it. The optional skills above have their own licenses.

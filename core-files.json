@@ -1,5 +1,5 @@
 {
- "version": "1.5.1",
+ "version": "1.5.2",
  "files": {
   ".claude/agents/bao-longxing.md": "90b1f07bce934883b9862f7644041e6f9b3681b6cc9be9db7a604d6316eff073",
   ".claude/agents/eldest-brother.md": "ab1703e0650729b3f4fc275d984c4095cf3834a7c7f409afefedf4a9c4e4350b",
@@ -22,7 +22,7 @@
   ".claude/skills/reviewer-standards/SKILL.md": "a3bfb99e022b4afb991c2a337574eaee1660750234ec879ce7152483118c1435",
   ".gitignore": "94b089a966233b40cb8629f423dfea318f26dc51e60c2d7a10fb9cecf60dd6f4",
   "CLAUDE.md": "822c0ef77091654dd34ce84446d16e69f2d1d2fc00f8940a27cebb6599e2416c",
-  "README.md": "868648a3f9ff0471f459335899aa37cd9f70222ea8ef7322e8056fe2463faae9",
+  "README.md": "5387110b08208a22b6a011e4ff4dfa93a34d493108a445de5a47d72f45cab2d1",
   "mentors/uncle-tat.md": "9437a538c157599a05d0e42bb6ebdec67956c4ebe628890adfe3723c68280555",
   "scripts/guard.py": "f6248ff68b7678df45cf0adeb364e7e10cad6611d160c7a946ed292d5eae7152",
   "scripts/memory.py": "3723a4a28be31db5ef58c873015746910918b86e2a20e1d535a3efccb8a008d4",
@@ -33,6 +33,6 @@
   "scripts/test_summon.py": "9935adc56eb14e2ddb56810ad12f6ac3ff9847465f9d7f861d0df897e52f177c",
   "scripts/test_team.py": "db5e66956283fbbe30f45454cb68ccfa57842bcdff23a92d0e7c7fa2a4676638",
   "scripts/test_update.py": "0dd920525aa32b399a20643d114a5d80815c8c7aa8865479952581dafa400573",
-  "scripts/update.py": "e0277ba81daf838aa76c0f353f875e974f2cf623ddf29e41497b1bd67abeb906"
+  "scripts/update.py": "dd0ada5c510fdee612c1a431c1cb1fdfd845d5e58a17410ed7ac4e279441f084"
  }
 }

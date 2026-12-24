@@ -205,6 +205,8 @@ def package(target):
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
         for name, data in sorted(out.items()):
             z.writestr("superProfessor/" + name, data)
+        if (team.ROOT / "LICENSE").is_file():  # goes with every copy, but is not a file updates may replace
+            z.writestr("superProfessor/LICENSE", (team.ROOT / "LICENSE").read_bytes())
         for folder in ("projects", "memory"):
             z.writestr(f"superProfessor/{folder}/.gitkeep", b"")
     print(f"packaged {version}: {len(out)} files in {target}")
