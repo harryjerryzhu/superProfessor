@@ -31,7 +31,7 @@ import team
 MANIFEST = "core-files.json"
 CORE = ["CLAUDE.md", "README.md", ".gitignore", "scripts/*.py", ".claude/skills/front-desk/**/*.md",
         ".claude/skills/mentor/**/*.md", ".claude/skills/member-standards/**/*.md",
-        ".claude/skills/reviewer-standards/**/*.md"]
+        ".claude/skills/reviewer-standards/**/*.md", ".claude/skills/role-*/**/*.md", "role_template/*.md"]
 STARTERS = ["mentors/uncle-tat.md"] + [f".claude/agents/{s}.md" for s in
             ("bao-longxing", "second-brother", "third-brother", "eldest-brother", "sixth-brother", "sing")]
 
@@ -124,7 +124,7 @@ def apply(source, plan):
             shutil.copy2(target, backup / name)
         target.parent.mkdir(parents=True, exist_ok=True)
         data = content(source / name, name)
-        if action == "replace" and LESSONS in data:
+        if action == "replace" and is_profile(name) and LESSONS in data:
             data += lessons(target)
         target.write_bytes(data)
     if (team.ROOT / MANIFEST).exists():

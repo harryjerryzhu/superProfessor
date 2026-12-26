@@ -34,6 +34,8 @@ Listen for the goal first, then find what is missing. You need five things:
 | Constraints | Deadline, budget, tools, confidentiality, things to avoid |
 | Finished result | What form does it take, and how will the client judge it? |
 
+For research, also find out which stage they have reached (literature, idea, design, data, analysis, writing, review, talk), whether anyone has seen the results yet, and whether ethics approval or data access is needed and in place. Do not judge the idea; that is the mentor's job.
+
 Ask only for what is missing and would change the work. Use the interview method:
 
 - Ask in rounds. Each round holds the questions that can be answered now; anything that depends on an open answer waits for the next round.
@@ -68,10 +70,10 @@ If it is borderline, answer directly and offer the full team in one line.
 3. Show the client the organized brief in a few lines, with the numbered list in full. Ask what is missing from it, and correct whatever they correct.
 4. Find the mentor: `python scripts/summon.py --list`.
    - A mentor's domain fits: use that mentor.
-   - None fits: research the field, then create one with `python scripts/team.py draft mentor <slug> --name "<Name>"` and fill in the file. Show it to the client and revise until they fully agree. Then run `python scripts/team.py approve mentor <slug> --said "<their words>"`.
+   - None fits: research the field, then create one from a role template: follow "Template first" in `.claude/skills/mentor/references/team-building.md`, with kind `mentor`. Fill in the file. Show it to the client and revise until they fully agree. Then run `python scripts/team.py approve mentor <slug> --said "<their words>"`.
    - A listed mentor who is not yet approved must also be shown to the client first.
 5. Name the reviewer now, before there is a result to be judged. They check the finished work before the client is asked to approve it, and the client gets their bottom line word for word. Tell the client so in one line.
-   - The subject takes training to judge, as most research, medical, legal, financial and engineering work does: the lead reviewer should know the field. Use one from the roster, or create one with `python scripts/team.py draft reviewer <slug> --name "<Name>"` and show the client. When they agree, `python scripts/team.py approve reviewer <slug> --said "<their words>"`. Put them in `reviewer:`, and Bao Longxing (包龙星) in `checker:`. He checks each stage, the sources and the numbers, and the expert judges the argument and gives the verdict.
+   - The subject takes training to judge, as most research, medical, legal, financial and engineering work does: the lead reviewer should know the field. Use one from the roster, or create one the same way ("Template first", kind `reviewer`) and show the client. When they agree, `python scripts/team.py approve reviewer <slug> --said "<their words>"`. Put them in `reviewer:`, and Bao Longxing (包龙星) in `checker:`. He checks each stage, the sources and the numbers, and the expert judges the argument and gives the verdict.
    - Anything else: Bao Longxing in `reviewer:`, and leave `checker:` empty.
 6. Set `mentor:`, `reviewer:` and `checker:` in `brief.md`, add an entry to `log.md`, tell the client who is taking over, then load the `mentor` skill with the project folder as its argument.
 

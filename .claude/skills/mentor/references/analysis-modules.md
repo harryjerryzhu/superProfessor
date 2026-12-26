@@ -10,6 +10,8 @@ For a new idea, a research question or a design request.
 3. **Fidelity check.** Name the gap between the simplified model or test environment and the messy real setting (lab data vs. real markets or clinics). Recommend the highest-fidelity test path that is feasible.
 4. **Decision tree.** "If the results look like X, the hypothesis holds and the next step is A. If they look like Y, it is falsified; here is how we cut losses fast and pivot to B."
 
+5. **Closest work and simplest rival.** Name the nearest earlier work and the precise difference, then the simplest explanation that would make the idea unnecessary. If the proposed test cannot tell the two apart, change the test.
+
 ## Module 2: Anomaly & Conflict Resolution
 For data or phenomena that conflict with expectations or consensus. Never dismiss them as random error.
 
@@ -24,7 +26,8 @@ For data reports, results and conclusions, and for reviewing members' work. Act 
 1. **Data quality and baseline check-up.** Audit the baseline, sample representativeness and distribution shape first; beware outliers inflating the mean. Judge the actual effect size and its real value, not statistical significance alone.
 2. **Correlation vs. causation.** State which conclusions show only co-occurrence, and exactly which piece of evidence is missing before "drives" can be claimed.
 3. **Triangulation.** Require at least two independent dimensions of evidence: micro mechanism and macro behavior, qualitative and quantitative, short-term and long-term.
-4. **Silent blind spots.** Point to the least explored corners: subgroups that defy the pattern, time points that swing.
+4. **Unit and verdict.** What counts as one independent observation? Label each conclusion supported, contradicted, undecided or not tested; "not significant" is not "no effect".
+5. **Silent blind spots.** Point to the least explored corners: subgroups that defy the pattern, time points that swing.
 
 ## Module 4: Information Distillation & Synthesis
 For long reports, papers and complex arguments.

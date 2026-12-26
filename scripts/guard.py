@@ -86,7 +86,8 @@ def check_file(event, target):
     if SCRIPTS_ONLY.fullmatch(name):
         return deny(f"{name} is written by the scripts only. Use team.py or memory.py.")
     if PROFILE.fullmatch(name) and not path.exists():
-        return deny('Start a new profile from its template: python scripts/team.py draft mentor|reviewer|member <slug> --name "<name>"')
+        return deny('Start a new profile from a role template. See them with: python scripts/team.py templates. '
+                    'Then: python scripts/team.py draft mentor|reviewer|member <slug> --name "<name>" --template <template>')
     if PROFILE.fullmatch(name) or RECORD.fullmatch(name):
         now, then = after(path, event["tool_name"], event["tool_input"]), team.read(path) if path.is_file() else ""
         if now is not None:

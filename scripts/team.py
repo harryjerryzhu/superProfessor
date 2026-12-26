@@ -11,11 +11,15 @@
                                                    later tasks need before they can start
   team.py stage <project> T1 --said "..."          the client goes ahead without a passing check
   team.py set <project> <task> <status>            assigned, submitted, revise or accepted
-  team.py set <project> project <status>           in-review, revising, reviewed or done
+  team.py set <project> project <status>           in-review, revising, reviewed or done; in-review first
+                                                   compares final/ with its sources (claims.py)
   team.py status [<project>]                       show progress
   team.py check <project>                          what is still in the way of closing?
-  team.py draft mentor|reviewer|member <slug> --name "<display name>"
-                                                   start a new profile from its template
+  team.py templates [mentor|reviewer|member]       the role templates there are; look here first
+  team.py new-template mentor|reviewer|member <name> --role "<role>"
+                                                   no template fits: start one in role_template/
+  team.py draft mentor|reviewer|member <slug> --name "<display name>" --template <name>
+                                                   start a new profile from a role template
   team.py learn <slug> works|avoid "<what>" --when "<situation>"
                                                    add a lesson to one person's profile
   team.py debate "<question>" --voices a,b [--project P]
@@ -38,6 +42,8 @@ import re
 import sys
 from pathlib import Path
 
+import claims
+
 ROOT = Path(os.environ.get("TEAM_ROOT") or Path(__file__).resolve().parent.parent)
 NEXT = {  # allowed task status changes
     "draft": {"assigned"},
@@ -58,6 +64,7 @@ AGENT_KINDS = ("reviewer", "member")  # both live in .claude/agents, told apart 
 STANDARDS = {"member": "member-standards", "reviewer": "reviewer-standards"}
 VERDICTS = ("accept", "minor-revision", "major-revision", "reject")
 FROZEN = "under-review.txt"  # in final/: what the reviewer was given, as sha256 lines
+SHEET = "checks/claims-sheet.md"  # each cited sentence beside its sources' words, made anew for every round
 PARTS = {  # a split final review: nobody checks long work for all of this well in one pass
     "sources": "Does each source the conclusions rest on exist, and does it say what the work claims?",
     "numbers": "Does each figure the conclusions rest on trace to its origin, recompute and rerun?",
@@ -278,7 +285,9 @@ def problems(kind, path):
     body = path.read_text(encoding="utf-8-sig")
     if kind in AGENT_KINDS and f"- {STANDARDS[kind]}" not in body:
         out.append(f"'skills' must include {STANDARDS[kind]}")
-    if re.search(r"\[[A-Z][^\]\n]*\](?!\()", body):
+    out += [f"its role skill '{s}' is missing: .claude/skills/{s}/SKILL.md" for s in
+            re.findall(r"(?m)^  - (role-[a-z0-9-]+)\s*$", body.partition("\n---")[0]) if not (ROOT / f".claude/skills/{s}/SKILL.md").is_file()]
+    if re.search(r"\[[A-Za-z][^\]\n]+\](?!\()", body.partition("\n## Lessons\n")[0]):
         out.append("unfilled [Placeholder] left from the template")
     return out
 
@@ -440,7 +449,11 @@ def approve(a):
         wanted = [r for r in asked if r[0] == "R"]
         if not wanted:
             blockers.append("brief.md: number what the client asked for, as '- R1: ...'")
-        table = next((b for h, b in sections(read(project / "plan.md")).items() if h.startswith("Tasks")), "")
+        plan = sections(read(project / "plan.md"))
+        table = next((b for h, b in plan.items() if h.startswith("Tasks")), "")
+        if any("If the results look like X" in b for b in plan.values()):
+            blockers.append("plan.md: 'Decision tree' still holds the template's example; say which result leads to which "
+                            "recommendation, before anyone knows the result")
         blockers += [f"plan.md: no task serves {r}: {asked[r]}" for r in unmentioned(wanted, table)]
         if blockers:
             raise TeamError("the plan is not ready to approve:\n  " + "\n  ".join(blockers))
@@ -535,6 +548,66 @@ If the results look like X, then A. If they look like Y, cut losses and pivot to
     print(project)
 
 
+def templates(kind):
+    """{name: path} of the templates in role_template/ that make this kind of profile."""
+    out = {}
+    for path in sorted((ROOT / "role_template").glob("*-template.md")):
+        text = read(path)
+        made = next((k for k in AGENT_KINDS if f"\n  - {STANDARDS[k]}\n" in text), "mentor")
+        if made == kind:
+            out[path.name[:-len("-template.md")]] = path
+    return out
+
+
+CRAFT = "{{craft:"  # a slot about the role itself, filled once in the template; [slots] are filled in each profile
+
+
+def list_templates(a):
+    """What is in role_template/, so that nobody makes a template twice."""
+    for kind in [a.kind] if a.kind else ["mentor", *AGENT_KINDS]:
+        print(f"{kind.upper()}")
+        for name, path in templates(kind).items():
+            text = read(path)
+            role = re.search(r"(?m)^role: (.+)$", text)
+            use = re.search(r"(?m)^For (.+)$", text.split("-->")[0])
+            note = "base for new templates, not for people" if (kind, name) == ("member", "member") else \
+                   use[1] if use else "general"
+            print(f"  {name} | {role[1] if role and '[' not in role[1] else kind} | {note}"
+                  + (" | NOT FINISHED" if CRAFT in text else ""))
+
+
+def new_template(a):
+    """A template for a role that has none, made from the general one of its kind and kept for next time."""
+    role = " ".join(a.role.split())
+    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", a.name):
+        raise TeamError(f"'{a.name}' is not a valid name (lowercase letters, digits, hyphens)")
+    if not role or re.search(r"[\[\]{}:#]", role):
+        raise TeamError("--role is a few plain words, such as \"survey designer\"")
+    path = ROOT / f"role_template/{a.name}-template.md"
+    if path.exists():
+        raise TeamError(f"{path} is already there; use it")
+    if a.kind == "member":
+        for name, other in templates("member").items():
+            if re.search(rf"(?mi)^role: {re.escape(role)}$", read(other)):
+                raise TeamError(f"the template '{name}' is already for the role '{role}'; use it")
+    base = ROOT / f"role_template/{a.kind}-template.md"
+    if not base.is_file():
+        raise TeamError(f"{base} is missing")
+    text = read(base).replace("\r\n", "\n").replace('--name "<Name>"', f'--name "<Name>" --template {a.name}', 1)
+    text = text.replace("\nOnly ", f"\nFor a {role} who {CRAFT} one line, when to use this template}}}}\nOnly ", 1)
+    text = text.replace("[exactly one role]", role).replace("[role]", role).replace("[Role].", f"{role[0].upper()}{role[1:]}.")
+    text = re.sub(r"(?m)^(## Core concepts.*)$", rf"\1\n- {CRAFT} what everyone in this role must know, in any field; one line each}}}}", text, count=1)
+    good = "## What counts as good work here" if a.kind == "mentor" else "## What good work looks like in this role"
+    text = text.replace(good, f"{good}\n- {CRAFT} checks that hold for this role in any field; one line each}}}}", 1)
+    if a.kind == "member":  # the other general templates already name skills for their role
+        slot = "- [Skill for this field"
+        text = text.replace(slot, f"- {CRAFT} installed skills that suit this role, and when to use each}}}}\n{slot}", 1)
+    write(path, text)
+    record("template", f"{a.kind} {a.name}, for the role {role}")
+    print(f"{path}\nReplace every {CRAFT}...}}}} from research on how this role works. Leave the [brackets] for each profile, "
+          f"and keep the client, the project and any one field out of it. Then: draft {a.kind} <slug> --name \"<Name>\" --template {a.name}")
+
+
 def draft(a):
     """A new profile from its template, so that nobody has to be improvised."""
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", a.slug):
@@ -542,16 +615,23 @@ def draft(a):
     taken = [p for k, _, p in profiles() if p.stem == a.slug or (not problems(k, p) and meta(p)["display-name"] == a.name)]
     if taken:
         raise TeamError(f"that name is taken: {taken[0]}")
-    template = ROOT / f".claude/skills/mentor/templates/{a.kind}-template.md"
-    if not template.is_file():
-        raise TeamError(f"{template} is missing")
+    choices = templates(a.kind)
+    usable = [n for n in choices if (a.kind, n) != ("member", "member")]  # the general one is only a base for others
+    name = a.template or (usable[0] if len(usable) == 1 else None)
+    if name not in usable:
+        problem = f"there is no {a.kind} template '{name}' to draft from" if name else "say which role template with --template"
+        raise TeamError(f"{problem}. In role_template/: {', '.join(usable) or 'none'}. If none is for this role, make one "
+                        f"first: new-template {a.kind} <name> --role \"<role>\"")
+    template = choices[name]
+    if CRAFT in read(template):
+        raise TeamError(f"{template} is not finished: replace every {CRAFT}...}}}} in it first")
     path = ROOT / ("mentors" if a.kind == "mentor" else ".claude/agents") / f"{a.slug}.md"
     text = re.sub(r"\A\s*<!--.*?-->\s*", "", read(template), count=1, flags=re.S)
     path.parent.mkdir(parents=True, exist_ok=True)
     write(path, text.replace("[Name]", a.name))
     set_meta(path, "name", a.slug)
     set_meta(path, "display-name", a.name)
-    record("draft", f"{a.kind} {a.slug} ({a.name})")
+    record("draft", f"{a.kind} {a.slug} ({a.name}), from the {name} template")
     print(f"{path}\nFill every [bracket] from research done now, not from memory. Show the client the result; "
           f"when they agree: approve {a.kind} {a.slug} --said \"...\"")
 
@@ -867,6 +947,18 @@ def last_check(project, tid):
     return next((p for p in reversed(stage_checks(project).values()) if tid in ids(meta(p).get("tasks"))), None)
 
 
+def unanswered(project):
+    """Findings left open in a stage check that let the work go on."""
+    out = []
+    for path in dict.fromkeys(filter(None, (last_check(project, t) for t in tasks(project)))):
+        found = next((b for h, b in sections(read(path)).items() if h.startswith("Findings")), "")
+        if verdict(path) == "accept" and not re.fullmatch(r"(?:\W|\d)*(none|no findings|无)\W*", found, re.I) \
+                and not filled(path.with_name(f"{path.stem}-answer.md")):
+            out.append(f"checks/{path.stem}-answer.md is missing; {path.stem} let the work go on with open findings, "
+                       "so say there what was done about each")
+    return out
+
+
 def moved_since(project, path, folder):
     """What changed in one task's work since that check."""
     return differences(path.with_suffix(".txt"), snapshot(project, [folder]), f"tasks/{folder.name}/")
@@ -958,6 +1050,18 @@ Written by the reviewer only. Later work is built on this, so an error missed he
     print(text if a.said else f"{text}\nStart {who} with this path and nothing else: {path}")
 
 
+def claim_problems(project, most=20):
+    """What claims.py finds in final/ that is neither fixed nor explained."""
+    try:
+        found, _ = claims.examine(project)
+    except (claims.ClaimError, OSError, ValueError) as e:
+        return [str(e)]
+    if not found:
+        return []
+    more = [f"... and {len(found) - most} more: python scripts/claims.py check {project.name}"] if len(found) > most else []
+    return [*found[:most], *more, "fix each in the text, or explain it in final/claims.csv; how: python scripts/claims.py --help"]
+
+
 def set_project(a, project):
     brief, final = project / "brief.md", project / "final"
     old = meta(brief)["status"]
@@ -966,7 +1070,7 @@ def set_project(a, project):
         raise TeamError(f"the project is '{old}'; allowed next: {', '.join(sorted(allowed))}")
     blockers, found = [], verdict(final / "review.md")
     if a.status == "in-review":
-        blockers = readiness(project) + reviewer_problems(project)
+        blockers = readiness(project) + reviewer_problems(project) + unanswered(project)
         if not filled(final / "report.md"):
             blockers.append("final/report.md is missing or empty")
         else:
@@ -974,8 +1078,13 @@ def set_project(a, project):
                          unmentioned(requests(project), read(final / "report.md"))]
         if old == "revising" and strictest(project) in VERDICTS[1:] and not filled(final / "response.md"):
             blockers.append("final/response.md is missing; answer each finding there so the reviewer can check it")
+        blockers += claim_problems(project)
         if not blockers:
+            beside = claims.sheet(project)
             rnd = start_review(project)
+            if beside:
+                (project / SHEET).parent.mkdir(exist_ok=True)
+                write(project / SHEET, beside)
             text = f"Round {rnd} handed to {' and '.join(reviewers(project))}; {freeze(final / FROZEN, snapshot(project))} files frozen."
     elif a.status == "revising":
         text = {"in-review": f"Back from the reviewer, verdict '{strictest(project)}'.",
@@ -1000,6 +1109,8 @@ def set_project(a, project):
         print("Start each with its path and nothing else, the last only when the others are done:")
         for path in review_files(project):
             print(f"  {meta(path)['reviewer']}: {path}")
+        if beside:
+            print(f"The reviewers will find each cited sentence beside its sources in {project / SHEET}")
     if a.status == "reviewed":
         print("\nGive the client this, word for word:\n\n" + bottom_line(project))
     if a.status == "done":
@@ -1086,6 +1197,11 @@ def check(a):
         print("with the reviewer; still missing:\n  " + "\n  ".join(waiting) if waiting else
               f"the reviewer's verdict is '{verdict(project / 'final/review.md')}'. For the client, word for word:\n\n{bottom_line(project)}")
         return 0
+    if state in WORKING and filled(project / "final/report.md"):
+        blockers = unanswered(project) + claim_problems(project)
+        if blockers:
+            print("not ready for review:\n  " + "\n  ".join(blockers))
+            return 1
     nxt = {"open": "ready for the final report, then: set <project> project in-review",
            "revising": "answer the findings in final/response.md, then: set <project> project in-review",
            "reviewed": "show the client Part B, the report and the deliverables; when they approve: set <project> project done",
@@ -1151,6 +1267,15 @@ def main(argv=None):
     s.add_argument("kind", choices=["mentor", "reviewer", "member"])
     s.add_argument("slug")
     s.add_argument("--name", required=True)
+    s.add_argument("--template", help="a role template, such as data-scientist; see: templates")
+    s = sub.add_parser("templates")
+    s.set_defaults(fn=list_templates)
+    s.add_argument("kind", nargs="?", choices=["mentor", "reviewer", "member"])
+    s = sub.add_parser("new-template")
+    s.set_defaults(fn=new_template)
+    s.add_argument("kind", choices=["mentor", "reviewer", "member"])
+    s.add_argument("name")
+    s.add_argument("--role", required=True)
     s = cmd("learn", learn, "slug")
     s.add_argument("kind", choices=list(LESSON_KINDS))
     s.add_argument("what")

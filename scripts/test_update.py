@@ -77,6 +77,15 @@ class UpdateTest(unittest.TestCase):
         self.assertNotIn("new readme", backups[0].read_text(encoding="utf-8"))
         self.assertIn("no file changes", self.run_cmd())  # source remembered
 
+    def test_a_replaced_template_is_exactly_the_new_one(self):
+        name = "role_template/engineer-template.md"
+        path = self.source / name
+        path.write_text(path.read_text(encoding="utf-8").replace("## Domain", "## Domain\nnew scope", 1), encoding="utf-8")
+        self.stamp(self.source, "1.1.0")
+        self.run_cmd("--from", str(self.source), "--apply")
+        self.assertEqual(self.read(name), path.read_text(encoding="utf-8"))
+        self.assertIn("as installed", self.run_cmd("--local"))
+
     def test_hostile_source_is_refused(self):
         for bad in ("../evil.py", ".claude/settings.json", "projects/x.md", "C:/x.py", "scripts/a/../../x.py"):
             (self.source / update.MANIFEST).write_text(
@@ -88,7 +97,8 @@ class UpdateTest(unittest.TestCase):
         self.assertIn("does not match", self.run_cmd("--from", str(self.source), "--apply", code=2))
 
     def test_core_patterns(self):
-        for name in ("CLAUDE.md", "scripts/a.py", ".claude/skills/mentor/SKILL.md", ".claude/skills/mentor/a/b/c.md"):
+        for name in ("CLAUDE.md", "scripts/a.py", ".claude/skills/mentor/SKILL.md", ".claude/skills/mentor/a/b/c.md",
+                     ".claude/skills/role-engineer/SKILL.md", ".claude/skills/role-engineer/references/a.md"):
             self.assertTrue(update.is_core(name), name)
         for name in ("x/CLAUDE.md", "scripts/a/b.py", ".claude/skills/other/SKILL.md", "scripts/a.pyx", "CLAUDExmd"):
             self.assertFalse(update.is_core(name), name)

@@ -30,7 +30,8 @@ Errors made early spread quietly, so checking starts early:
 
 1. **Your requests are numbered.** Each one has to reach a task and be answered in the final report.
 2. **Each stage is checked before the next is built on it.**
-3. **The final review has three parts:** sources, numbers, and the argument as a whole. The overall verdict cannot be better than any part's.
+3. **A script compares the final text with its sources.** It looks for numbers no cited source has, "no study has..." without a search, "doubled" without a sum, broken citations and leftover drafts. Review does not open until each is fixed or explained.
+4. **The final review has three parts:** sources, numbers, and the argument as a whole. The overall verdict cannot be better than any part's.
 
 You decide three things: the plan, any person used for the first time, and the finished work.
 
@@ -101,7 +102,7 @@ It should end in `OK`.
 | "Run a self-check." / "Check for updates." | Looks after the system |
 
 ### Experts
-Each expert is one file with a role, a field, triggers and lessons. New ones start from a template and need your approval. After a job, what worked and what to avoid is added to that person's file. To change one person, edit their file; to change how everyone works, edit the shared skill.
+Each expert is one file with a role, a field, triggers and lessons. New ones start from a template in [`role_template/`](role_template/README.md), which shows the role's principles and workflows, and need your approval. If there is no template for a role, the team makes one first and keeps it there. After a job, what worked and what to avoid is added to that person's file. To change one person, edit their file; to change everyone in a role, edit its `role-` skill; to change how everyone works, edit the shared standards.
 
 ### Memory
 Search ranks by how well the words match, how recent a memory is, and what it is linked to. Memories used together on different days become linked by themselves, and unused links fade. Memory stays in this folder; whatever is recalled becomes part of your conversation with Claude.
@@ -121,7 +122,10 @@ The team runs these for you. They are useful for looking things up yourself; add
 |---|---|
 | `python scripts/team.py status` | Projects and their progress |
 | `python scripts/team.py roster` | Everyone, and any errors in their files |
+| `python scripts/team.py templates` | The role templates there are |
 | `python scripts/team.py audit` | Every approval and step, and whether the record is intact |
+| `python scripts/claims.py check <project>` | Numbers, absence claims, ratios and citations in the final text that its sources do not bear out |
+| `python scripts/claims.py sheet <project>` | Each cited sentence beside its sources' own words, and sources saved but never cited |
 | `python scripts/summon.py "<task>"` | Who fits a task |
 | `python scripts/memory.py recall "<words>"` | Searches the team's memory |
 | `python scripts/update.py --package <file>.zip` | Packs a clean copy to share |
@@ -139,12 +143,17 @@ superProfessor/
 │   ├── settings.json           switches on the guard (made by guard.py --install)
 │   └── skills/
 │       ├── front-desk/         Ru Hua, and guides for memory and system care
-│       ├── mentor/             Uncle Tat: workflow, analysis modules, debates, templates
-│       ├── member-standards/   how every member works and reports
-│       └── reviewer-standards/ how every reviewer checks and reports
+│       ├── mentor/             Uncle Tat: workflow, analysis, research projects, ideas and design, debates
+│       ├── member-standards/   how every member works
+│       ├── reviewer-standards/ how every reviewer checks
+│       └── role-*/             one skill per role, loaded with the people in it: data-scientist,
+│                               manuscript-writer, literature-researcher, slide-preparer,
+│                               engineer, manuscript-reviewer
 ├── mentors/                    mentors' fields, one file each
+├── role_template/              templates for new mentors, members and reviewers
 ├── scripts/
 │   ├── team.py                 projects, approvals, stages, debates, audit trail
+│   ├── claims.py               compares the final text with the sources it cites
 │   ├── memory.py               the team's memory
 │   ├── summon.py               finds the right person
 │   ├── guard.py                refuses edits that skip a step
@@ -164,7 +173,7 @@ projects/<date-title>/
 ├── log.md        requests, decisions and approvals
 ├── inputs/       your files
 ├── tasks/        one folder per task
-├── checks/       stage checks by the reviewer
+├── checks/       stage checks by the reviewer, and the claims beside their sources
 ├── debates/      records of debates, if any
 └── final/        the report, the deliverables and the review
 ```
@@ -177,6 +186,7 @@ projects/<date-title>/
 - **AI checks AI.** Every role runs on an AI model that can share the same blind spots. For high stakes, also ask a human expert.
 - **The guard is a guard rail, not a lock.** It checks file edits exactly, but shell commands only for the obvious cases. If it fails, work goes on without it.
 - **The audit trail shows careless tampering.** Someone who rewrites the whole file and its seals can still hide it.
+- **The script checks numbers, not meaning.** A real number used for the wrong people or the wrong period passes it, and it misses many wrong small numbers. It reads Markdown, Word and PowerPoint, not PDF. The reviewers get each claim beside its sources' own words for the rest.
 - **It is slow and uses many tokens.** In one test, on a 12,800-word manuscript with 16 planted errors, a single reviewer found 15 and a three-part review 16, at about three times the tokens. That is too close to call from one run.
 - **It needs Claude Code.** The ordinary Claude chat does not load this folder's agents and instructions.
 
@@ -188,16 +198,30 @@ projects/<date-title>/
 | `python` is not found | Install Python 3.10 or later. If only `python3` exists, make `python` point to it; the guard needs it too |
 | An approval is refused | Type the approval in the same conversation. Choices clicked in a pop-up may not be recognized |
 | The guard blocks something it should not | Its message says what to do instead. To switch it off, set the environment variable `TEAM_GUARD=off` before starting Claude Code |
+| An update from 1.6.3 or earlier says that a file `is not a core file` | The old updater does not know the new folders. Run the new copy's updater on your folder once: `$env:TEAM_ROOT="<your folder>"; python <new copy>/scripts/update.py --from <new copy>`, then again with `--apply` |
 | Nobody matches a task | Name the person, or ask for a new expert |
 
 ## Optional skills
 
+- `nature-figure`, from [nature-skills](https://github.com/Yuan1z0825/nature-skills) (Apache-2.0). Figures for manuscripts. Put it in `.claude/skills/nature-figure/` and the data analyst uses it; without it, they use what is installed.
 - `grilling` / `grill-me`, from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT). The interview method in the front desk and mentor skills is adapted from it, so the team works without it.
 - [HKUSTDial/Supervisor-Skills](https://github.com/HKUSTDial/Supervisor-Skills) (CC BY-NC-SA 4.0, non-commercial). Aimed at writing and reviewing research papers, mainly in computer science.
 
 ## Credits
 
-The structure (router, summonable expert files, research before creating an expert, debates, shared memory with links that grow through use, checks before each tool call, self-update) is inspired by [Professor Synapse](https://github.com/profsynapse/professor-synapse). No text or code was copied from it. The characters' names are a nod to Stephen Chow's comedies.
+The structure (router, summonable expert files, research before creating an expert, debates, shared memory with links that grow through use, checks before each tool call, self-update) is inspired by [Professor Synapse](https://github.com/profsynapse/professor-synapse). No text or code was copied from it.
+
+The role skills, the guides to research projects and design and the role templates combine ideas from five skill collections, rewritten for this team. No text or code was copied from them, and none of them is needed to use the team.
+
+| Collection | Ideas used | License |
+|---|---|---|
+| [norman-skill](https://github.com/N-tongxue/norman-skill) | Testing ideas against the closest work, removing needless defensive wording, manuscript audits | none stated |
+| [nature-skills](https://github.com/Yuan1z0825/nature-skills) | Independent unit, figure planning, checking references, blind reviews, consistency checks | Apache-2.0 |
+| [Light-Science](https://github.com/Light0305/Light-Science) | Moving between research stages, run records, separating valid from successful, status of a finding | MIT |
+| [academic-research-skills](https://github.com/Imbad0202/academic-research-skills) | Devil's advocate questions, how reviewers go wrong, grading sources | CC BY-NC 4.0 |
+| [SCI-Skills](https://github.com/DT-wanf/SCI-Skills) | Claim and evidence planning, search records, answers to reviewers, story of a talk | Apache-2.0 |
+
+The characters' names are a nod to Stephen Chow's comedies.
 
 ## License
 

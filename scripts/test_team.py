@@ -1,6 +1,7 @@
 """Run: python scripts/test_team.py"""
 import contextlib
 import io
+import re
 import shutil
 import tempfile
 import unittest
@@ -20,6 +21,8 @@ class TeamTest(unittest.TestCase):
         team.ROOT = Path(self.tmp.name)
         shutil.copytree(REPO / "mentors", team.ROOT / "mentors")
         shutil.copytree(REPO / ".claude/agents", team.ROOT / ".claude/agents")
+        for skill in (REPO / ".claude/skills").glob("role-*"):
+            shutil.copytree(skill, team.ROOT / ".claude/skills" / skill.name)
         for f in [*team.ROOT.glob("mentors/*.md"), *team.ROOT.glob(".claude/agents/*.md")]:
             team.set_meta(f, "approved", "no")
 
@@ -57,6 +60,8 @@ class TeamTest(unittest.TestCase):
         team.set_meta(d / "brief.md", "review", review)
         self.fill(d / "brief.md", Client="Audit it", What="- R1: Say if it is sound\n- C1: No names", Goal="Know if it is sound")
         self.fill(d / "plan.md", Core="Is it sound?", Agreed="A two-page answer", Tasks="T1 serves R1")
+        plan = (d / "plan.md").read_text(encoding="utf-8")
+        (d / "plan.md").write_text(plan.replace("If the results look like X, then A.", "If it is not sound, say so."), encoding="utf-8")
         return d
 
     def task(self, d, member="sing", *more):
@@ -533,7 +538,7 @@ class TeamTest(unittest.TestCase):
 
     def test_unfilled_template_cannot_be_approved(self):
         for kind, folder in (("mentor", "mentors"), ("member", ".claude/agents"), ("reviewer", ".claude/agents")):
-            src = (REPO / f".claude/skills/mentor/templates/{kind}-template.md").read_text(encoding="utf-8")
+            src = (REPO / f"role_template/{kind}-template.md").read_text(encoding="utf-8")
             dst = team.ROOT / folder / "mui.md"
             dst.write_text(src, encoding="utf-8")
             self.run_cmd(2, "approve", kind, "mui", *YES)
@@ -619,10 +624,94 @@ class TeamTest(unittest.TestCase):
         path.write_text(path.read_text(encoding="utf-8").replace("## Domain", "## Domain\nAnything", 1), encoding="utf-8")
         self.assertIn("sing was changed after the client approved it", self.ok("audit"))
 
+    def test_every_role_template_makes_a_profile_that_must_be_filled_in(self):
+        shutil.copytree(REPO / "role_template", team.ROOT / "role_template")
+        files = {p.name[:-len("-template.md")] for p in (REPO / "role_template").glob("*-template.md")}
+        found = {k: team.templates(k) for k in ("mentor", "reviewer", "member")}
+        self.assertEqual(files, {n for names in found.values() for n in names})
+        for kind, names in found.items():
+            self.assertIn(kind, names)
+            for name in set(names) - {"member"}:
+                slug = f"new-{name}"
+                path = Path(self.ok("draft", kind, slug, "--name", slug.upper(), "--template", name).splitlines()[0])
+                text = path.read_text(encoding="utf-8")
+                skills = text.split("## AI skills\n")[1].split("\n## ")[0]
+                self.assertRegex(skills, r"(?m)^- `[a-z:-]+`", name)
+                for guide in re.findall(r"`(\.claude/[^`]+\.md)`", text):
+                    self.assertTrue((REPO / guide).is_file(), guide)
+                self.refused("left from the template", "approve", kind, slug, *YES)
+                filled = re.sub(r"\[[^\]\n]+\]", "filled in", text)
+                last = filled.replace("## Lessons", "- Methods: [list]\n\n## Lessons", 1)
+                path.write_text(last, encoding="utf-8")
+                self.refused("Placeholder", "approve", kind, slug, *YES)
+                path.write_text(filled, encoding="utf-8")
+                self.ok("approve", kind, slug, *YES)
+        self.refused("no reviewer template 'data-scientist'", "draft", "reviewer", "x", "--name", "X", "--template", "data-scientist")
+        self.refused("no member template '../CLAUDE'", "draft", "member", "x", "--name", "X", "--template", "../CLAUDE")
+
+    def test_every_template_and_profile_shows_how_the_person_thinks_and_works(self):
+        own = {"mentor": [f"Module {n}." for n in range(1, 6)] + ["Expert Pushback"],
+               "reviewer": ["misconduct", "conflicts of interest", "confidential comments to the editor"],
+               "member": [f"\n{n}. **" for n in range(1, 10)] + ["the five steps", "Quality Self-Check List"]}
+        shutil.copytree(REPO / "role_template", team.ROOT / "role_template")
+        for kind, parts in own.items():
+            people = {p.stem: p for p in team.ROOT.glob("mentors/*.md" if kind == "mentor" else ".claude/agents/*.md")
+                      if kind == "mentor" or (team.meta(p)["role"] == "reviewer") == (kind == "reviewer")}
+            self.assertTrue(people)
+            for name, path in {**team.templates(kind), **people}.items():
+                text = path.read_text(encoding="utf-8")
+                for part in ["\n## Principles\n", "\n## General workflow\n", "\n## Core workflow", "the skill decides"] + parts:
+                    self.assertIn(part, text, name)
+
+    def test_every_role_skill_is_complete_and_used(self):
+        used = "".join(p.read_text(encoding="utf-8") for p in (REPO / "role_template").glob("*-template.md"))
+        folders = sorted((REPO / ".claude/skills").glob("role-*"))
+        self.assertTrue(folders)
+        for folder in folders:
+            text = (folder / "SKILL.md").read_text(encoding="utf-8")
+            self.assertTrue(text.startswith(f"---\nname: {folder.name}\ndescription: "), folder.name)
+            self.assertIn("\nuser-invocable: false\n---\n", text)
+            self.assertIn(f"\n  - {folder.name}\n", used)
+            self.assertIn(f"`.claude/skills/{folder.name}/references/", text)
+            for guide in (folder / "references").glob("*.md"):
+                self.assertIn(f"{guide.name}`", text)  # a file nobody is told about is never read
+            for name in re.findall(r"`(?:[^`]*/)?([a-z-]+\.md)`", text):
+                known = (folder / "references" / name).is_file() or f"`output/{name}`" in text
+                self.assertTrue(known, f"{folder.name} names {name}")
+
+    def test_a_missing_role_skill_is_reported(self):
+        self.ok("approve", "member", "sing", *YES)
+        shutil.rmtree(team.ROOT / ".claude/skills/role-engineer")
+        self.refused("role-engineer", "approve", "member", "sing", *YES)
+
+    def test_a_role_without_a_template_gets_one_first(self):
+        shutil.copytree(REPO / "role_template", team.ROOT / "role_template")
+        self.assertIn("data-scientist | data analyst", self.ok("templates", "member"))
+        self.refused("--template", "draft", "member", "mui", "--name", "Mui")
+        self.refused("--template", "draft", "reviewer", "mui", "--name", "Mui")
+        self.refused("new-template member", "draft", "member", "mui", "--name", "Mui", "--template", "member")
+        self.ok("draft", "mentor", "dr-a", "--name", "Dr A")  # only one to choose from
+        self.refused("already there", "new-template", "member", "engineer", "--role", "builder")
+        self.refused("already for the role", "new-template", "member", "analyst", "--role", "Data analyst")
+        self.refused("not a valid name", "new-template", "member", "../x", "--role", "x")
+        for kind, name in (("member", "survey-designer"), ("reviewer", "code-reviewer"), ("mentor", "law-mentor")):
+            path = Path(self.ok("new-template", kind, name, "--role", name.replace("-", " ")).splitlines()[0])
+            self.assertIn("NOT FINISHED", self.ok("templates", kind))
+            self.refused("not finished", "draft", kind, f"a-{name}", "--name", name.upper(), "--template", name)
+            text = path.read_text(encoding="utf-8")
+            self.assertEqual(text.count(team.CRAFT), 4 if kind == "member" else 3, name)
+            path.write_text(re.sub(r"\{\{craft:.*?\}\}", "does it well", text), encoding="utf-8")
+            made = Path(self.ok("draft", kind, f"a-{name}", "--name", name.upper(), "--template", name).splitlines()[0])
+            self.refused("left from the template", "approve", kind, f"a-{name}", *YES)
+            made.write_text(re.sub(r"\[[^\]\n]+\]", "filled in", made.read_text(encoding="utf-8")), encoding="utf-8")
+            self.ok("approve", kind, f"a-{name}", *YES)
+        self.assertEqual(team.meta(team.ROOT / ".claude/agents/a-survey-designer.md")["role"], "survey designer")
+        self.refused("--template", "draft", "mentor", "dr-b", "--name", "Dr B")  # two now, so choose
+
     def test_draft_starts_from_the_template(self):
-        shutil.copytree(REPO / ".claude/skills/mentor", team.ROOT / ".claude/skills/mentor")
-        for kind, slug in (("mentor", "dr-a"), ("reviewer", "dr-b"), ("member", "dr-c")):
-            path = Path(self.ok("draft", kind, slug, "--name", slug.upper()).splitlines()[0])
+        shutil.copytree(REPO / "role_template", team.ROOT / "role_template")
+        for kind, slug, which in (("mentor", "dr-a", "mentor"), ("reviewer", "dr-b", "reviewer"), ("member", "dr-c", "engineer")):
+            path = Path(self.ok("draft", kind, slug, "--name", slug.upper(), "--template", which).splitlines()[0])
             self.assertTrue(path.read_text(encoding="utf-8").startswith("---\n"), kind)
             self.assertEqual(team.meta(path)["name"], slug)
             self.assertEqual(team.meta(path)["approved"], "no")
@@ -672,6 +761,44 @@ class TeamTest(unittest.TestCase):
         alone = Path(self.ok("debate", "Build or buy?", "--voices", "sing,eldest-brother"))
         self.assertEqual(alone.parent, team.ROOT / "projects/debates")
         self.ok("status")
+
+    def test_the_plan_says_what_each_result_would_mean(self):
+        d = self.project()
+        plan = d / "plan.md"
+        plan.write_text(plan.read_text(encoding="utf-8").replace("If it is not sound, say so.", "If the results look like X, then A."),
+                        encoding="utf-8")
+        self.refused("Decision tree", "approve", "plan", d.name, *YES)
+
+    def test_open_findings_of_a_passed_check_are_answered_before_review(self):
+        d = self.project()
+        self.ok("approve", "plan", d.name, *YES)
+        self.finish(d, "T1", self.task(d))
+        path = self.check_stage(d, "T1")
+        text = path.read_text(encoding="utf-8")
+        (d / "final/report.md").write_text("R1: page 1. C1: no names used.", encoding="utf-8")
+        self.ok("check", d.name)
+        path.write_text(text.replace("\nNone", "\n1. The total is doubtful"), encoding="utf-8")
+        self.refused("S1-answer.md is missing", "set", d.name, "project", "in-review")
+        self.assertIn("S1-answer.md is missing", self.run_cmd(1, "check", d.name))
+        (d / "checks/S1-answer.md").write_text("1. Removed the total.", encoding="utf-8")
+        self.ok("set", d.name, "project", "in-review")
+
+    def test_review_waits_until_the_text_agrees_with_its_sources(self):
+        d = self.project()
+        self.ok("approve", "plan", d.name, *YES)
+        folder = self.task(d)
+        self.finish(d, "T1", folder)
+        (folder / "sources").mkdir()
+        (folder / "sources/11111111.txt").write_text("holds: abstract\nid: 11111111\n\nDeath was 31% in the treated group.", encoding="utf-8")
+        report = d / "final/report.md"
+        report.write_text("R1 and C1: death was 37% [PMID 11111111].", encoding="utf-8")
+        self.refused("number: report.md:1: 37", "set", d.name, "project", "in-review")
+        self.assertIn("not ready for review", self.run_cmd(1, "check", d.name))
+        self.assertFalse((d / "final/review.md").exists())
+        report.write_text("R1 and C1: death was 31% [PMID 11111111].", encoding="utf-8")
+        self.assertIn("claims-sheet.md", self.ok("set", d.name, "project", "in-review"))
+        self.assertIn("in the treated group", (d / "checks/claims-sheet.md").read_text(encoding="utf-8"))
+        self.assertEqual(team.changes(d), [])
 
 
 if __name__ == "__main__":

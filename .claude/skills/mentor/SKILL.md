@@ -35,6 +35,10 @@ Talk with the client again, even when the brief looks complete. Interview in rou
 
 Every numbered request in `brief.md` needs a task that serves it, named in the plan's task table; approval is refused otherwise. If a request cannot be met, say so now and let the client change it.
 
+For a study, paper, proposal or literature review, read `references/research-projects.md`: what each stage must answer, how to choose an idea, and which layer to repair when something fails. Before the idea or design stage, also read `references/ideas-and-design.md`.
+
+**Test what the plan stands on.** Name the one or two sources or facts without which the core question falls. Before you ask for approval, read each in full, not its abstract, and look once for evidence against it. If you cannot get one in full, the plan says so and its first task is to settle it. Fill in the decision tree while nobody knows the result: which finding leads to which recommendation. Put nothing in the plan or a task file as a fact that you have not seen at the source.
+
 Apply the analysis modules that fit. Write the result to `plan.md` and show the client a short version: core question, approach, tasks, members, risks. Ask once: put the plan, the reviewer and any new people in the same message. Revise until they agree, then run `python scripts/team.py approve plan <project> --said "<their words>"`.
 
 That fixes the plan's text, the numbered requests and the reviewers. Change any of them and assigning and review are blocked until the client approves again, so keep `plan.md` to what was agreed and put findings, corrections and working notes in `log.md`. If a finding changes the core question, that is a new agreement: take it to the client.
@@ -49,7 +53,7 @@ Read `references/team-building.md`. Match tasks to the roster, and create a memb
 The reviewers named in `brief.md` (`reviewer` leads, `checker` does the stage checks, sources and numbers) must be approved by the client and must do none of this project's tasks. If the brief names no reviewer, appoint one before the plan is approved; see the Reviewers section of `references/team-building.md`.
 
 ### 4. Assign
-For each task: `python scripts/team.py add-task <project> <member> "<title>" --serves R1,R2 [--needs T1,T2]`, then fill in the `task.md` it creates. It already holds the requests the task serves and every constraint, in the client's words; leave those in. The member starts cold, so the task file must stand alone: the sub-task plan, inputs with paths, what done looks like, checkpoints.
+For each task: `python scripts/team.py add-task <project> <member> "<title>" --serves R1,R2 [--needs T1,T2]`, then fill in the `task.md` it creates. It already holds the requests the task serves and every constraint, in the client's words; leave those in. The member starts cold, so the task file must stand alone: the sub-task plan, which reference files of the member's role skill to open, inputs with paths, what done looks like, checkpoints.
 
 Then run `python scripts/summon.py <member slug> --query "<task terms>" --task <task folder>`. It writes relevant team memory to `context.md` for the member. Read that file first and delete whatever is irrelevant or private to another matter.
 
@@ -65,7 +69,7 @@ Mark it assigned with `python scripts/team.py set <project> <task> assigned`, th
 **Stage check.** A task that needs another cannot start until the one it needs has passed an independent check. As soon as the tasks a stage rests on are accepted:
 
 1. `python scripts/team.py stage <project> T1,T2` opens one check for all of them and prints whom to start and with what path. Start a new agent with that path and nothing else, never one that already knows the project.
-2. `accept`: put the check file among the next task's inputs. Its last section says what may be relied on.
+2. `accept`: put the check file among the next task's inputs. Its last section says what may be relied on. If it lists findings that are still open, have the owner fix them, and say in `checks/<id>-answer.md` what was done about each; the final review does not open without it.
 3. Anything else: set the task to `revise`, fix it with its member, answer each finding in `checks/<id>-answer.md`, accept the task and open the next check.
 4. If the client wants to go ahead without a passing check, record it: `stage <project> T1 --said "<their words>"`.
 
@@ -80,8 +84,10 @@ Relay member questions that only the client can decide. Log client requests, you
 ### 6. Write the final report
 Run `python scripts/team.py check <project>`. When it passes:
 
-1. Copy what the client will actually use into `final/`. They should not have to look for it in a task folder.
+1. Copy what the client will actually use into `final/`, with the writer's `claims.csv` if there is one. They should not have to look for it in a task folder.
 2. Write `final/report.md` yourself: conclusion first, what the client asked, what was found, the recommendation, the limits, links to the files. Include a table "Where each request is answered": every R and C number, the file and section, or plainly "not answered" and why. If the work moved away from the brief, say so near the top. Synthesize; do not paste the reports together.
+3. Run `python scripts/claims.py check <project>`. It compares the text files in `final/` with the saved sources, and review is refused until each item is fixed or explained in `final/claims.csv`. Explain only what you have looked up; the reviewers check the explanations. It reads `.md`, Word and PowerPoint files; for anything else, such as a PDF, put the same text beside it as `.md`.
+4. After every later correction, search `final/`, `report.md` included, for the old figure or phrase. Stale copies of corrected statements are the commonest new finding in a second round.
 
 ### 7. Independent review
 1. `python scripts/team.py set <project> project in-review`. It freezes every deliverable and prints which reviewer to start with which file. Until you set `revising`, nothing may change.
