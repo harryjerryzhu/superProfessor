@@ -124,7 +124,7 @@ The team runs these for you. They are useful for looking things up yourself; add
 | `python scripts/team.py roster` | Everyone, and any errors in their files |
 | `python scripts/team.py templates` | The role templates there are |
 | `python scripts/team.py audit` | Every approval and step, and whether the record is intact |
-| `python scripts/claims.py check <project>` | Numbers, absence claims, ratios and citations in the final text that its sources do not bear out |
+| `python scripts/claims.py check <project>` | Numbers, absence claims, ratios and citations in the final text that its sources do not bear out; traces of AI tools and stock AI phrases |
 | `python scripts/claims.py sheet <project>` | Each cited sentence beside its sources' own words, and sources saved but never cited |
 | `python scripts/summon.py "<task>"` | Who fits a task |
 | `python scripts/memory.py recall "<words>"` | Searches the team's memory |
@@ -154,6 +154,7 @@ superProfessor/
 ├── scripts/
 │   ├── team.py                 projects, approvals, stages, debates, audit trail
 │   ├── claims.py               compares the final text with the sources it cites
+│   ├── traces.py               finds what AI tools and habits leave in a text; used by claims.py
 │   ├── memory.py               the team's memory
 │   ├── summon.py               finds the right person
 │   ├── guard.py                refuses edits that skip a step
@@ -186,6 +187,7 @@ projects/<date-title>/
 - **AI checks AI.** Every role runs on an AI model that can share the same blind spots. For high stakes, also ask a human expert.
 - **The guard is a guard rail, not a lock.** It checks file edits exactly, but shell commands only for the obvious cases. If it fails, work goes on without it.
 - **The audit trail shows careless tampering.** Someone who rewrites the whole file and its seals can still hide it.
+- **No traces of AI is not the same as hiding AI.** The check removes tool residue and stock phrases. It knows common ones only, promises nothing about AI detectors, and leaves true statements about the use of AI in place. The authors remain responsible for disclosing it.
 - **The script checks numbers, not meaning.** A real number used for the wrong people or the wrong period passes it, and it misses many wrong small numbers. It reads Markdown, Word and PowerPoint, not PDF. The reviewers get each claim beside its sources' own words for the rest.
 - **It is slow and uses many tokens.** In one test, on a 12,800-word manuscript with 16 planted errors, a single reviewer found 15 and a three-part review 16, at about three times the tokens. That is too close to call from one run.
 - **It needs Claude Code.** The ordinary Claude chat does not load this folder's agents and instructions.
@@ -204,6 +206,7 @@ projects/<date-title>/
 ## Optional skills
 
 - `nature-figure`, from [nature-skills](https://github.com/Yuan1z0825/nature-skills) (Apache-2.0). Figures for manuscripts. Put it in `.claude/skills/nature-figure/` and the data analyst uses it; without it, they use what is installed.
+- `academic-humanizer`, from [AIScientists-Dev/academic-humanizer](https://github.com/AIScientists-Dev/academic-humanizer) (MIT). Removes AI-sounding phrasing from manuscripts and proposals. Put it in `.claude/skills/academic-humanizer/` and the writer uses it; without it, they use the shorter list in their role skill. Its examples add numbers and cut citations, so tell the writer to do neither. It does not replace disclosing the use of AI.
 - `grilling` / `grill-me`, from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT). The interview method in the front desk and mentor skills is adapted from it, so the team works without it.
 - [HKUSTDial/Supervisor-Skills](https://github.com/HKUSTDial/Supervisor-Skills) (CC BY-NC-SA 4.0, non-commercial). Aimed at writing and reviewing research papers, mainly in computer science.
 

@@ -87,6 +87,41 @@ class ClaimsTest(unittest.TestCase):
                                     "Funding: [NEEDED,[NEEDED: grant number],checked,only the client knows this number\n"), [])
         self.assertEqual(self.check("No trial of this has 3 parts; it doubled."), [])  # cites nothing: only leftovers count
 
+    def test_traces_are_always_removed(self):
+        for s in ("Certainly! Here is the revised abstract: death was common.", "I hope this helps.", "Death was common citeturn0search3.",
+                  "See https://a.org/x?utm_source=chatgpt.com for more.", "Death was\u200b common.", "As an AI language model, I see this.",
+                  "Bao Longxing checked it.", "The data are in tasks/T1-a/output."):
+            self.assertIn("trace: ", " ".join(self.check(s)), s)
+        self.assertTrue(self.check("I hope this helps.", "I hope this helps,I hope this helps,checked,it is meant to be here\n"))
+        refs = "Text.\n\n## References\n\n1. A B. Title. 2020. https://a.org/?utm_source=openai\n"
+        self.assertIn("utm_source=openai", " ".join(self.check(refs)))
+
+    def test_saying_that_ai_was_used_is_not_a_trace(self):
+        for s in ("An AI system (Claude, made by Anthropic) was used to search the databases and draft the text.",
+                  "One reader, an AI system, did all the screening.", "使用了人工智能工具协助起草。"):
+            self.assertEqual(self.check(s), [], s)
+
+    def test_wording(self):
+        self.assertIn("wording: ", self.check("This paves the way for new drugs.")[0])
+        self.assertEqual(self.check('Of 9 papers, 3 say it "paves the way" for others.'), [])
+        self.assertEqual(self.check("This is a seamless weld.", "This is a seamless weld,seamless,checked,a technical term for the weld\n"), [])
+        self.assertEqual(self.check("One dash — here. Moreover, it held."), [])
+        self.assertIn("em-dashes: 5", self.check("It held — again — and again — and again — until it — broke.")[0])
+
+    def test_the_report_to_the_client_may_name_the_team(self):
+        (self.dir / "final/report.md").write_text("Uncle Tat, mentor. Bao Longxing checked it.", encoding="utf-8")
+        self.assertEqual(self.check("Plain text."), [])
+
+    def test_word_properties(self):
+        w = claims.W[1:-1]
+        (self.dir / "final/paper.md").write_text("Nothing.", encoding="utf-8")
+        with zipfile.ZipFile(self.dir / "final/paper.docx", "w") as z:
+            z.writestr("word/document.xml", f'<w:document xmlns:w="{w}"><w:body><w:p><w:r><w:t>It was **bold** here.</w:t></w:r></w:p></w:body></w:document>')
+            z.writestr("docProps/core.xml", "<c><creator>python-docx</creator></c>")
+        found = " ".join(claims.examine(self.dir)[0])
+        self.assertIn("python-docx", found)
+        self.assertIn("raw Markdown", found)
+
     def test_save(self):
         code, out = self.source("PMID 33333333", "Too short", "full text")
         self.assertEqual(code, 2)

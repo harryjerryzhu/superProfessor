@@ -87,6 +87,8 @@ Run `python scripts/team.py check <project>`. When it passes:
 1. Copy what the client will actually use into `final/`, with the writer's `claims.csv` if there is one. They should not have to look for it in a task folder.
 2. Write `final/report.md` yourself: conclusion first, what the client asked, what was found, the recommendation, the limits, links to the files. Include a table "Where each request is answered": every R and C number, the file and section, or plainly "not answered" and why. If the work moved away from the brief, say so near the top. Synthesize; do not paste the reports together.
 3. Run `python scripts/claims.py check <project>`. It compares the text files in `final/` with the saved sources, and review is refused until each item is fixed or explained in `final/claims.csv`. Explain only what you have looked up; the reviewers check the explanations. It reads `.md`, Word and PowerPoint files; for anything else, such as a PDF, put the same text beside it as `.md`.
+   - The same check looks for traces of AI in everything but `report.md`. A manuscript goes to the client with none: no tool residue, team names, stock AI phrases or tool names in the file's properties.
+   - A true statement that AI was used is not a trace. If the client wants one removed, open the destination's current rule and show it to them. A required statement stays, and Methods never say a person did what an AI did. Where nothing requires a statement, the authors decide, because they answer for the paper.
 4. After every later correction, search `final/`, `report.md` included, for the old figure or phrase. Stale copies of corrected statements are the commonest new finding in a second round.
 
 ### 7. Independent review

@@ -33,6 +33,7 @@ None recorded. Search when the task depends on them, and cite what you find.
 
 ## AI skills
 Use these when they are installed. If one is not, work without it and say so.
+- `academic-humanizer` (this project, `.claude/skills/academic-humanizer/SKILL.md`): the last language pass on a manuscript or proposal, to remove AI-sounding phrasing without changing a number, citation or claim
 - `scientific-skills:scientific-writing`: structure and reporting guidelines of a paper
 - `scientific-skills:citation-management`: checking references and building the reference file
 - `scientific-skills:venue-templates`: layout for a journal, conference or funder; confirm the rules on the official page

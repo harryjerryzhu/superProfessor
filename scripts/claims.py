@@ -17,6 +17,10 @@ In final/ (.md, .docx, .pptx), 'check' looks at every sentence and table row:
   reference  a citation with no entry in the list, or an entry never cited
   leftover   a draft mark, an unfilled gap, a path on someone's computer; of these only a [NEEDED: ...]
              that the client must fill can be explained instead of removed
+  trace      what an AI tool or this team left behind: chat phrases, tool codes, invisible characters, raw
+             Markdown in Word, team names, the file's properties. Always removed (see traces.py)
+  wording    stock AI phrases and habits: reword, or explain as 'checked' why it is the right word here
+A true statement that AI was used is none of these. It stays.
 
 Fix each one, or explain it in final/claims.csv, one row each: words,item,kind,evidence
   words     a few words copied from the sentence, enough to find it
@@ -42,6 +46,8 @@ from collections import Counter
 from math import log
 from pathlib import Path
 from xml.etree import ElementTree
+
+import traces
 
 NOT_MINE = re.compile(r"review(-\w+)?\.md|response\.md")  # written by or to the reviewer
 HOLDS = ("full text", "abstract", "record")
@@ -453,7 +459,7 @@ def explain(found, path, sources, context):
         line, kind, item, sentence = f
         i = next((i for i, r in enumerate(rows) if len(r["words"].strip()) >= 8 and squash(r["words"]) in squash(sentence)
                   and squash(re.sub(HINT, "", item)) in map(squash, r["item"].split(";"))), None)
-        if i is None or (kind == "leftover" and not item.upper().startswith("[NEEDED")):
+        if i is None or (kind == "leftover" and not item.upper().startswith("[NEEDED")) or (kind == "trace" and not item.startswith("team name")):
             left.append(f)
             continue
         used.add(i)
@@ -500,6 +506,7 @@ def examine(target, extra=()):
     for f in files:
         text = texts[f] = document(f)
         got, count, ids = scan(text, sources)
+        got += traces.find(f, text, units(text)[0])
         beside = {(line, s): groups for line, s, _, groups in cited_parts(text)[0]}
         names.update({id(g): f.name for g in got})
         context.update({id(g): beside.get((g[0], g[3]), ()) for g in got})
@@ -514,7 +521,7 @@ def examine(target, extra=()):
     if cited:
         total["saved but never cited"] = len(sources.first.keys() - cited)
     left, faults = explain(found, notes, sources, context)
-    order = ("leftover", "reference", "number", "ratio", "absence", "source")
+    order = ("trace", "leftover", "reference", "number", "ratio", "absence", "source", "wording")
     left.sort(key=lambda g: (order.index(g[1]), names[id(g)], g[0]))
     lines = {}
     for g in left:
